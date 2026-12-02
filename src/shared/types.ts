@@ -73,11 +73,14 @@ export interface WindowPreferences {
   opacity: number;
 }
 
+export type TodoStatus = 'todo' | 'doing' | 'done';
+
 export interface TodoItem {
   id: string;
   text: string;
-  done: boolean;
+  status: TodoStatus;
   createdAt: string;
+  startedAt: string | null;
   completedAt: string | null;
 }
 
@@ -127,6 +130,8 @@ export interface StickyMonitorApi {
   markUnreadRead: (conversationIds: string[]) => Promise<ActionResult>;
   getTodos: () => Promise<TodoItem[]>;
   addTodo: (text: string) => Promise<TodoItem[]>;
-  toggleTodo: (id: string) => Promise<TodoItem[]>;
+  updateTodoText: (id: string, text: string) => Promise<TodoItem[]>;
+  cycleTodo: (id: string) => Promise<TodoItem[]>;
   deleteTodo: (id: string) => Promise<TodoItem[]>;
+  reorderTodos: (orderedIds: string[]) => Promise<TodoItem[]>;
 }

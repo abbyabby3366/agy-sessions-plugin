@@ -382,3 +382,99 @@ export const TrashIcon: React.FC<IconProps> = ({ size = 13, className }) => (
     <path d="M14 11v6" />
   </svg>
 );
+
+export const EditIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={1.9}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+    className={className}
+  >
+    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+    <path d="m15 5 4 4" />
+  </svg>
+);
+
+export const GripVerticalIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden="true"
+    className={className}
+  >
+    <circle cx="9" cy="6" r="1.6" />
+    <circle cx="15" cy="6" r="1.6" />
+    <circle cx="9" cy="12" r="1.6" />
+    <circle cx="15" cy="12" r="1.6" />
+    <circle cx="9" cy="18" r="1.6" />
+    <circle cx="15" cy="18" r="1.6" />
+  </svg>
+);
+
+export const TodoStatusIcon: React.FC<
+  IconProps & { status: 'todo' | 'doing' | 'done' }
+> = ({ size = 15, status, className }) => {
+  if (status === 'doing') {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className={className}
+      >
+        <circle cx="12" cy="12" r="8.5" fill="currentColor" fillOpacity={0.14} stroke="none" />
+        <circle cx="12" cy="12" r="8.5" strokeDasharray="4 3" />
+        <path d="M12 7.5V12l3 1.8" />
+      </svg>
+    );
+  }
+  if (status === 'done') {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        className={className}
+      >
+        <rect x="3" y="3" width="18" height="18" rx="4.5" fill="currentColor" />
+        <path
+          d="m8 12.2 2.8 2.8 5.4-5.8"
+          stroke="var(--surface)"
+          strokeWidth={2.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      aria-hidden="true"
+      className={className}
+    >
+      <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+    </svg>
+  );
+};

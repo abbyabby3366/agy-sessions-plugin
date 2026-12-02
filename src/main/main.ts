@@ -33,9 +33,11 @@ import { launchAntigravityApp, launchAntigravityIde } from './ideLauncher.js';
 import { fetchModelQuota } from './quotaReader.js';
 import {
   addTodoItem,
+  cycleTodoItem,
   deleteTodoItem,
   loadTodos,
-  toggleTodoItem,
+  reorderTodoItems,
+  updateTodoItemText,
 } from './todoStore.js';
 import type {
   ActionResult,
@@ -687,11 +689,18 @@ function setupIpc(): void {
     return addTodoItem(todosFilePath, text);
   });
 
-  ipcMain.handle('todos:toggle', (_event, id: string): TodoItem[] => {
+  ipcMain.handle('todos:update-text', (_event, id: string, text: string): TodoItem[] => {
     if (!todosFilePath) {
       throw new Error('Todo storage path is not initialized');
     }
-    return toggleTodoItem(todosFilePath, id);
+    return updateTodoItemText(todosFilePath, id, text);
+  });
+
+  ipcMain.handle('todos:cycle', (_event, id: string): TodoItem[] => {
+    if (!todosFilePath) {
+      throw new Error('Todo storage path is not initialized');
+    }
+    return cycleTodoItem(todosFilePath, id);
   });
 
   ipcMain.handle('todos:delete', (_event, id: string): TodoItem[] => {
@@ -699,6 +708,13 @@ function setupIpc(): void {
       throw new Error('Todo storage path is not initialized');
     }
     return deleteTodoItem(todosFilePath, id);
+  });
+
+  ipcMain.handle('todos:reorder', (_event, orderedIds: string[]): TodoItem[] => {
+    if (!todosFilePath) {
+      throw new Error('Todo storage path is not initialized');
+    }
+    return reorderTodoItems(todosFilePath, orderedIds);
   });
 }
 

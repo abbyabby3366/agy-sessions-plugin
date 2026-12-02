@@ -59,16 +59,19 @@
 }
 
 @supports not (scrollbar-color: auto) {
-  .scroll-area::-webkit-scrollbar {
+  .scroll-area::-webkit-scrollbar,
+  .todo-list::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
 
-  .scroll-area::-webkit-scrollbar-track {
+  .scroll-area::-webkit-scrollbar-track,
+  .todo-list::-webkit-scrollbar-track {
     background: var(--scrollbar-track);
   }
 
-  .scroll-area::-webkit-scrollbar-thumb {
+  .scroll-area::-webkit-scrollbar-thumb,
+  .todo-list::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
     border-radius: 3px;
   }
@@ -1089,6 +1092,23 @@
   }
 
   /* Todo List Accordion */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .is-dragging-todo,
+  .is-dragging-todo * {
+    cursor: grabbing !important;
+  }
+
   .todo-accordion {
     background-color: var(--bg);
   }
@@ -1134,6 +1154,13 @@
     min-width: 0;
   }
 
+  .todo-summary-badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+  }
+
   .todo-count-badge {
     display: inline-flex;
     align-items: center;
@@ -1153,6 +1180,12 @@
     flex: none;
   }
 
+  .todo-count-doing {
+    background-color: var(--waiting-bg);
+    border-color: var(--waiting-border);
+    color: var(--waiting);
+  }
+
   .todo-count-badge[data-all-done='true'] {
     background-color: var(--running-bg);
     border-color: var(--running-border);
@@ -1163,6 +1196,11 @@
     interpolate-size: allow-keywords;
     overflow: clip;
     contain: layout;
+  }
+
+  .todo-accordion[data-reordering='true']::details-content {
+    contain: none;
+    overflow: visible;
   }
 
   .todo-accordion:not([open])::details-content {
@@ -1280,50 +1318,221 @@
   }
 
   .todo-list {
+    --drop-marker-color: var(--accent);
+    --drop-line-size: 2px;
+    --drop-ring-size: 8px;
+    --todo-row-height: 37px;
+    position: relative;
     list-style: none;
     margin: 0;
     padding: 0;
+    max-height: calc(7 * var(--todo-row-height) + 4px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    scrollbar-width: thin;
+  }
+
+  .todo-panel[data-compact='true'] .todo-list {
+    --todo-row-height: 31px;
+  }
+
+  .todo-list[data-drop='true']::before,
+  .todo-list[data-drop='true']::after {
+    content: '';
+    position: fixed;
+    pointer-events: none;
+    z-index: 30;
+  }
+
+  /* Drop marker ring on inline start */
+  .todo-list[data-drop='true']::before {
+    left: calc(var(--drop-x, 0px) + 6px);
+    top: calc(var(--drop-y, 0px) - (var(--drop-ring-size) / 2));
+    width: var(--drop-ring-size);
+    height: var(--drop-ring-size);
+    box-sizing: border-box;
+    border: 2px solid var(--drop-marker-color);
+    border-radius: 999px;
+    background-color: var(--surface);
+  }
+
+  /* Drop marker horizontal line */
+  .todo-list[data-drop='true']::after {
+    left: calc(var(--drop-x, 0px) + 6px + var(--drop-ring-size));
+    top: calc(var(--drop-y, 0px) - (var(--drop-line-size) / 2));
+    width: calc(var(--drop-w, 0px) - 14px - var(--drop-ring-size));
+    height: var(--drop-line-size);
+    border-radius: 999px;
+    background-color: var(--drop-marker-color);
   }
 
   .todo-item {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    reading-flow: grid-rows;
     align-items: center;
-    gap: 6px;
-    padding: 7px 8px 7px 12px;
+    gap: 5px;
+    padding: 6px 8px 6px 6px;
     border-bottom: 1px solid var(--border);
     background-color: var(--surface);
+    scroll-margin-block: 8px;
     transition: background-color var(--duration-fast) var(--ease-out);
   }
 
+  .todo-item:last-child {
+    margin-bottom: 4px;
+  }
+
   .todo-panel[data-compact='true'] .todo-item {
-    padding: 4px 8px 4px 12px;
+    padding: 3px 8px 3px 6px;
   }
 
   .todo-item:hover {
     background-color: var(--surface-hover);
   }
 
-  .todo-check-label {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    flex: 1;
-    min-width: 0;
-    cursor: pointer;
+  .todo-item[data-status='doing'] {
+    background-color: color-mix(in srgb, var(--waiting-bg) 55%, var(--surface));
   }
 
-  .todo-checkbox {
-    margin: 2px 0 0;
-    width: 14px;
-    height: 14px;
-    flex: none;
-    accent-color: var(--accent);
+  .todo-item[data-status='doing']:hover {
+    background-color: color-mix(in srgb, var(--waiting-bg) 82%, var(--surface-hover));
+  }
+
+  .todo-item:has(.todo-drag-handle:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    background-color: var(--surface-hover);
+  }
+
+  .todo-item[data-dragging='true'],
+  .todo-item[data-settling='true'],
+  .todo-item[data-kb-grabbed='true'] {
+    position: relative;
+    z-index: 15;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+    border-radius: 6px;
+    outline: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    outline-offset: -1px;
+  }
+
+  .todo-item[data-dragging='true'] {
+    pointer-events: none;
+    background-color: var(--surface);
+    outline: 1.5px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .todo-item[data-kb-grabbed='true'] {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+    background-color: var(--surface-active);
+  }
+
+  .todo-drag-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text-subtle);
+    opacity: 0.45;
+    cursor: grab;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
+  }
+
+  .todo-item:hover .todo-drag-handle:not(:disabled),
+  .todo-drag-handle:is(:hover, :focus-visible):not(:disabled) {
+    opacity: 1;
+    background-color: var(--surface-active);
+    color: var(--text);
+    outline: none;
+  }
+
+  .todo-drag-handle[aria-pressed='true'] {
+    opacity: 1;
+    background-color: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .todo-drag-handle:disabled {
+    opacity: 0.18;
+    cursor: default;
+  }
+
+  .todo-status-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-subtle);
     cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out),
+      transform 90ms var(--ease-out);
+  }
+
+  .todo-status-btn:hover:not(:disabled) {
+    background-color: var(--surface-active);
+    color: var(--accent);
+  }
+
+  .todo-status-btn:active:not(:disabled) {
+    transform: scale(0.92);
+  }
+
+  .todo-status-btn:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .todo-status-btn[data-status='doing'] {
+    color: var(--waiting);
+  }
+
+  .todo-status-btn[data-status='doing']:hover:not(:disabled) {
+    background-color: var(--waiting-bg);
+    color: var(--waiting);
+  }
+
+  .todo-status-btn[data-status='done'] {
+    color: var(--running);
+  }
+
+  .todo-status-btn[data-status='done']:hover:not(:disabled) {
+    background-color: var(--running-bg);
+    color: var(--running);
+  }
+
+  .todo-status-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .todo-content {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 1px;
   }
 
   .todo-text {
-    flex: 1;
-    min-width: 0;
     font-size: 12.5px;
     line-height: 1.38;
     color: var(--text);
@@ -1332,18 +1541,57 @@
     transition: color var(--duration-fast) var(--ease-out);
   }
 
-  .todo-item[data-done='true'] .todo-text {
+  .todo-item[data-status='doing'] .todo-text {
+    font-weight: 500;
+  }
+
+  .todo-item[data-status='done'] .todo-text {
     text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
     color: var(--text-subtle);
   }
 
-  .todo-delete-btn {
+  .todo-kb-hint {
+    display: none;
+    font-size: 10px;
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .todo-item:has(.todo-drag-handle:focus-visible) .todo-kb-hint,
+  .todo-item[data-kb-grabbed='true'] .todo-kb-hint {
+    display: block;
+  }
+
+  .todo-row-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex: none;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+
+  .todo-item:hover .todo-row-actions,
+  .todo-item:has(:focus-visible) .todo-row-actions,
+  .todo-item[data-editing='true'] .todo-row-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .todo-item[data-dragging='true'] .todo-row-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .todo-row-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex: none;
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
     padding: 0;
     border: 1px solid transparent;
     border-radius: 5px;
@@ -1357,23 +1605,89 @@
       transform 90ms var(--ease-out);
   }
 
+  .todo-row-btn:hover:not(:disabled) {
+    background-color: var(--surface-active);
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+
+  .todo-row-btn:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  .todo-row-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .todo-row-btn:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .todo-edit-btn:hover:not(:disabled) {
+    background-color: var(--accent-tint);
+    border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+    color: var(--accent);
+  }
+
+  .todo-save-btn {
+    color: var(--running);
+  }
+
+  .todo-save-btn:hover:not(:disabled) {
+    background-color: var(--running-bg);
+    border-color: var(--running-border);
+    color: var(--running);
+  }
+
   .todo-delete-btn:hover:not(:disabled) {
     background-color: var(--danger-bg);
     border-color: var(--danger-border);
     color: var(--danger);
   }
 
-  .todo-delete-btn:active:not(:disabled) {
-    transform: scale(0.95);
+  .todo-edit-form {
+    grid-column: 3 / 5;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    margin: 0;
   }
 
-  .todo-delete-btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
+  .todo-edit-field {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
 
-  .todo-delete-btn:focus-visible {
-    outline-offset: -2px;
+  .todo-edit-input {
+    width: 100%;
+    height: 24px;
+    box-sizing: border-box;
+    padding: 0 7px;
+    border: 1px solid var(--accent);
+    border-radius: 5px;
+    background-color: var(--surface);
+    color: var(--text);
+    font-size: 12px;
+    user-select: text;
+  }
+
+  .todo-edit-input:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 24%, transparent);
+  }
+
+  .todo-edit-input[aria-invalid='true'] {
+    border-color: var(--danger);
+  }
+
+  .todo-edit-error {
+    font-size: 10.5px;
+    color: var(--danger);
   }
 
   /* Native Modal Dialogs */
@@ -1548,5 +1862,9 @@
   .brand-mark,
   .status-indicator {
     forced-color-adjust: none;
+  }
+
+  .todo-list {
+    --drop-marker-color: Highlight;
   }
 }

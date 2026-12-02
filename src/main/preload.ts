@@ -60,8 +60,12 @@ const api: StickyMonitorApi = {
     ipcRenderer.invoke('monitor:mark-unread-read', conversationIds),
   getTodos: (): Promise<TodoItem[]> => ipcRenderer.invoke('todos:get'),
   addTodo: (text: string): Promise<TodoItem[]> => ipcRenderer.invoke('todos:add', text),
-  toggleTodo: (id: string): Promise<TodoItem[]> => ipcRenderer.invoke('todos:toggle', id),
+  updateTodoText: (id: string, text: string): Promise<TodoItem[]> =>
+    ipcRenderer.invoke('todos:update-text', id, text),
+  cycleTodo: (id: string): Promise<TodoItem[]> => ipcRenderer.invoke('todos:cycle', id),
   deleteTodo: (id: string): Promise<TodoItem[]> => ipcRenderer.invoke('todos:delete', id),
+  reorderTodos: (orderedIds: string[]): Promise<TodoItem[]> =>
+    ipcRenderer.invoke('todos:reorder', orderedIds),
 };
 
 contextBridge.exposeInMainWorld('stickyMonitor', api);

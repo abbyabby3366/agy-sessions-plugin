@@ -222,16 +222,50 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleToggleTodo = async (id: string): Promise<void> => {
+  const handleUpdateTodoText = async (id: string, text: string): Promise<boolean> => {
     setTodoBusyId(id);
     setTodoError(null);
     try {
-      const updated = await window.stickyMonitor.toggleTodo(id);
+      const updated = await window.stickyMonitor.updateTodoText(id, text);
+      setTodos(updated);
+      return true;
+    } catch (err: unknown) {
+      setTodoError(formatIpcError(err, 'Failed to update todo item'));
+      return false;
+    } finally {
+      setTodoBusyId(null);
+    }
+  };
+
+  const handleCycleTodo = async (id: string): Promise<void> => {
+    setTodoBusyId(id);
+    setTodoError(null);
+    try {
+      const updated = await window.stickyMonitor.cycleTodo(id);
       setTodos(updated);
     } catch (err: unknown) {
       setTodoError(formatIpcError(err, 'Failed to update todo item'));
     } finally {
       setTodoBusyId(null);
+    }
+  };
+
+  const handleReorderTodos = async (orderedIds: string[]): Promise<void> => {
+    const previous = todos;
+    const byId = new Map(previous.map((item) => [item.id, item]));
+    const optimistic = orderedIds
+      .map((id) => byId.get(id))
+      .filter((item): item is TodoItem => item !== undefined);
+    if (optimistic.length === previous.length) {
+      setTodos(optimistic);
+    }
+    setTodoError(null);
+    try {
+      const saved = await window.stickyMonitor.reorderTodos(orderedIds);
+      setTodos(saved);
+    } catch (err: unknown) {
+      setTodos(previous);
+      setTodoError(formatIpcError(err, 'Failed to reorder todo list'));
     }
   };
 
@@ -553,7 +587,9 @@ export const App: React.FC = () => {
             handleUpdatePrefs({ todoExpanded: nextExpanded })
           }
           onAddTodo={handleAddTodo}
-          onToggleTodo={handleToggleTodo}
+          onUpdateTodoText={handleUpdateTodoText}
+          onCycleTodo={handleCycleTodo}
+          onReorderTodos={handleReorderTodos}
           onRequestDelete={(item) => setPendingDeleteTodo(item)}
         />
         </div>
