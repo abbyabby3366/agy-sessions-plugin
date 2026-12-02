@@ -31,7 +31,19 @@ import {
 import { createAppIcon, createTrayIcon, getAppIconPath } from './trayIcon.js';
 import { launchAntigravityApp, launchAntigravityIde } from './ideLauncher.js';
 import { fetchModelQuota } from './quotaReader.js';
-import type { ActionResult, MonitorSnapshot, QuotaState, WindowPreferences } from '../shared/types.js';
+import {
+  addTodoItem,
+  deleteTodoItem,
+  loadTodos,
+  toggleTodoItem,
+} from './todoStore.js';
+import type {
+  ActionResult,
+  MonitorSnapshot,
+  QuotaState,
+  TodoItem,
+  WindowPreferences,
+} from '../shared/types.js';
 
 const POLL_INTERVAL_MS = 1500;
 const WATCH_DEBOUNCE_MS = 220;
@@ -42,6 +54,7 @@ let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let persistedState: PersistedState;
 let stateFilePath = '';
+let todosFilePath = '';
 let pollTimer: NodeJS.Timeout | null = null;
 let quotaTimer: NodeJS.Timeout | null = null;
 let watchDebounceTimer: NodeJS.Timeout | null = null;
@@ -659,6 +672,34 @@ function setupIpc(): void {
       }
     }
   );
+
+  ipcMain.handle('todos:get', (): TodoItem[] => {
+    if (!todosFilePath) {
+      throw new Error('Todo storage path is not initialized');
+    }
+    return loadTodos(todosFilePath);
+  });
+
+  ipcMain.handle('todos:add', (_event, text: string): TodoItem[] => {
+    if (!todosFilePath) {
+      throw new Error('Todo storage path is not initialized');
+    }
+    return addTodoItem(todosFilePath, text);
+  });
+
+  ipcMain.handle('todos:toggle', (_event, id: string): TodoItem[] => {
+    if (!todosFilePath) {
+      throw new Error('Todo storage path is not initialized');
+    }
+    return toggleTodoItem(todosFilePath, id);
+  });
+
+  ipcMain.handle('todos:delete', (_event, id: string): TodoItem[] => {
+    if (!todosFilePath) {
+      throw new Error('Todo storage path is not initialized');
+    }
+    return deleteTodoItem(todosFilePath, id);
+  });
 }
 
 if (process.platform === 'win32') {
@@ -679,6 +720,7 @@ if (!gotSingleInstanceLock) {
 
   void app.whenReady().then(() => {
     stateFilePath = path.join(app.getPath('userData'), 'window-state.json');
+    todosFilePath = path.join(app.getPath('userData'), 'todos.json');
     persistedState = loadPersistedState(stateFilePath);
 
     setupIpc();

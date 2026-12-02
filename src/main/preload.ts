@@ -4,6 +4,7 @@ import type {
   MonitorSnapshot,
   QuotaState,
   StickyMonitorApi,
+  TodoItem,
   WindowPreferences,
 } from '../shared/types.js';
 
@@ -57,6 +58,10 @@ const api: StickyMonitorApi = {
     ipcRenderer.invoke('clipboard:write', text),
   markUnreadRead: (conversationIds: string[]): Promise<ActionResult> =>
     ipcRenderer.invoke('monitor:mark-unread-read', conversationIds),
+  getTodos: (): Promise<TodoItem[]> => ipcRenderer.invoke('todos:get'),
+  addTodo: (text: string): Promise<TodoItem[]> => ipcRenderer.invoke('todos:add', text),
+  toggleTodo: (id: string): Promise<TodoItem[]> => ipcRenderer.invoke('todos:toggle', id),
+  deleteTodo: (id: string): Promise<TodoItem[]> => ipcRenderer.invoke('todos:delete', id),
 };
 
 contextBridge.exposeInMainWorld('stickyMonitor', api);

@@ -66,10 +66,19 @@ export interface WindowPreferences {
   compactMode: boolean;
   showIdleRecent: boolean;
   idleExpanded: boolean;
+  todoExpanded: boolean;
   includeCli: boolean;
   sortMode: SortMode;
   themePreference: 'system' | 'light' | 'dark';
   opacity: number;
+}
+
+export interface TodoItem {
+  id: string;
+  text: string;
+  done: boolean;
+  createdAt: string;
+  completedAt: string | null;
 }
 
 export interface ActionResult {
@@ -116,4 +125,8 @@ export interface StickyMonitorApi {
   revealFile: (targetPath: string) => Promise<ActionResult>;
   copyText: (text: string) => Promise<ActionResult>;
   markUnreadRead: (conversationIds: string[]) => Promise<ActionResult>;
+  getTodos: () => Promise<TodoItem[]>;
+  addTodo: (text: string) => Promise<TodoItem[]>;
+  toggleTodo: (id: string) => Promise<TodoItem[]>;
+  deleteTodo: (id: string) => Promise<TodoItem[]>;
 }

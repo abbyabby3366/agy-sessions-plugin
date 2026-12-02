@@ -3,23 +3,32 @@ import { isQuestionOverdue, sortConversations } from '../shared/status.js';
 import type {
   MonitorSnapshot,
   QuotaState,
+  TodoItem,
   WindowPreferences,
 } from '../shared/types.js';
+import { ConfirmDeleteDialog } from './components/ConfirmDeleteDialog.js';
 import { ConversationRow } from './components/ConversationRow.js';
 import { AlertIcon, AntigravityAppIcon, ChevronRightIcon } from './components/Icons.js';
 import { SettingsDialog } from './components/SettingsDialog.js';
 import { TitleBar, type HeaderSeverity } from './components/TitleBar.js';
+import { TodoAccordion } from './components/TodoAccordion.js';
 
 const INITIAL_PREFS: WindowPreferences = {
   stickyMode: 'on_question',
   compactMode: false,
   showIdleRecent: true,
   idleExpanded: false,
+  todoExpanded: false,
   includeCli: true,
   sortMode: 'action_needed',
   themePreference: 'system',
   opacity: 0.96,
 };
+
+function formatIpcError(err: unknown, fallback: string): string {
+  if (!(err instanceof Error) || !err.message) return fallback;
+  return err.message.replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/i, '');
+}
 
 export const App: React.FC = () => {
   const [snapshot, setSnapshot] = useState<MonitorSnapshot | null>(null);
@@ -29,6 +38,11 @@ export const App: React.FC = () => {
   const [actionError, setActionError] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [todos, setTodos] = useState<TodoItem[]>([]);
+  const [todoError, setTodoError] = useState<string | null>(null);
+  const [todoBusyId, setTodoBusyId] = useState<string | null>(null);
+  const [todoAdding, setTodoAdding] = useState(false);
+  const [pendingDeleteTodo, setPendingDeleteTodo] = useState<TodoItem | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const contentRef = useRef<HTMLDivElement | null>(null);
 
@@ -111,6 +125,20 @@ export const App: React.FC = () => {
       setQuota(nextQuota);
     });
 
+    void api
+      .getTodos()
+      .then((loadedTodos) => {
+        if (active) {
+          setTodos(loadedTodos);
+          setTodoError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setTodoError(formatIpcError(err, 'Failed to load todo list'));
+        }
+      });
+
     return () => {
       active = false;
       unsubSnapshot();
@@ -176,6 +204,48 @@ export const App: React.FC = () => {
     const res = await window.stickyMonitor.markUnreadRead(conversationIds);
     if (!res.ok) {
       setActionError(res.error ?? 'Failed to mark conversation as read');
+    }
+  };
+
+  const handleAddTodo = async (text: string): Promise<boolean> => {
+    setTodoAdding(true);
+    setTodoError(null);
+    try {
+      const updated = await window.stickyMonitor.addTodo(text);
+      setTodos(updated);
+      return true;
+    } catch (err: unknown) {
+      setTodoError(formatIpcError(err, 'Failed to add todo item'));
+      return false;
+    } finally {
+      setTodoAdding(false);
+    }
+  };
+
+  const handleToggleTodo = async (id: string): Promise<void> => {
+    setTodoBusyId(id);
+    setTodoError(null);
+    try {
+      const updated = await window.stickyMonitor.toggleTodo(id);
+      setTodos(updated);
+    } catch (err: unknown) {
+      setTodoError(formatIpcError(err, 'Failed to update todo item'));
+    } finally {
+      setTodoBusyId(null);
+    }
+  };
+
+  const handleConfirmDeleteTodo = async (item: TodoItem): Promise<void> => {
+    setPendingDeleteTodo(null);
+    setTodoBusyId(item.id);
+    setTodoError(null);
+    try {
+      const updated = await window.stickyMonitor.deleteTodo(item.id);
+      setTodos(updated);
+    } catch (err: unknown) {
+      setTodoError(formatIpcError(err, 'Failed to delete todo item'));
+    } finally {
+      setTodoBusyId(null);
     }
   };
 
@@ -245,7 +315,8 @@ export const App: React.FC = () => {
       const titlebarHeight =
         titlebarEl instanceof HTMLElement ? titlebarEl.offsetHeight : 38;
       const naturalHeight = titlebarHeight + contentEl.offsetHeight + 2;
-      const desired = settingsOpen ? Math.max(naturalHeight, 440) : naturalHeight;
+      const minDialogHeight = settingsOpen ? 440 : pendingDeleteTodo ? 220 : 0;
+      const desired = Math.max(naturalHeight, minDialogHeight);
       void window.stickyMonitor.setContentHeight(desired);
     };
 
@@ -260,12 +331,16 @@ export const App: React.FC = () => {
     return () => observer.disconnect();
   }, [
     settingsOpen,
+    pendingDeleteTodo,
     preferences.compactMode,
     preferences.showIdleRecent,
     preferences.idleExpanded,
+    preferences.todoExpanded,
     sortedRunning.length,
     unreadCount,
     snapshot?.recentIdle.length,
+    todos.length,
+    todoError,
     expandedId,
     loadError,
     actionError,
@@ -466,6 +541,21 @@ export const App: React.FC = () => {
             )}
           </>
         )}
+
+        <TodoAccordion
+          items={todos}
+          expanded={preferences.todoExpanded}
+          compact={preferences.compactMode}
+          error={todoError}
+          busyId={todoBusyId}
+          adding={todoAdding}
+          onToggleExpanded={(nextExpanded) =>
+            handleUpdatePrefs({ todoExpanded: nextExpanded })
+          }
+          onAddTodo={handleAddTodo}
+          onToggleTodo={handleToggleTodo}
+          onRequestDelete={(item) => setPendingDeleteTodo(item)}
+        />
         </div>
       </main>
 
@@ -475,6 +565,12 @@ export const App: React.FC = () => {
         onUpdate={handleUpdatePrefs}
         onHideToTray={() => void window.stickyMonitor.hideToTray()}
         onClose={() => setSettingsOpen(false)}
+      />
+
+      <ConfirmDeleteDialog
+        item={pendingDeleteTodo}
+        onConfirm={(item) => void handleConfirmDeleteTodo(item)}
+        onCancel={() => setPendingDeleteTodo(null)}
       />
     </>
   );

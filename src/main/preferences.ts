@@ -23,6 +23,7 @@ export const DEFAULT_PREFERENCES: WindowPreferences = {
   compactMode: false,
   showIdleRecent: true,
   idleExpanded: false,
+  todoExpanded: false,
   includeCli: true,
   sortMode: 'action_needed',
   themePreference: 'system',
@@ -69,6 +70,10 @@ function sanitizePreferences(raw: unknown): WindowPreferences {
       typeof obj.idleExpanded === 'boolean'
         ? obj.idleExpanded
         : DEFAULT_PREFERENCES.idleExpanded,
+    todoExpanded:
+      typeof obj.todoExpanded === 'boolean'
+        ? obj.todoExpanded
+        : DEFAULT_PREFERENCES.todoExpanded,
     includeCli:
       typeof obj.includeCli === 'boolean' ? obj.includeCli : DEFAULT_PREFERENCES.includeCli,
     sortMode,
